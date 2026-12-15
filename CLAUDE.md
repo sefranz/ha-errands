@@ -21,7 +21,10 @@ node --check custom_components/errands/frontend/errands-card.js
 - `services.py`: schemas (probatio, not voluptuous) and registration. create/cancel are admin.
 - `sensor.py`: one timestamp sensor per time errand; the errand's time trigger points at it.
   Its registry entry is created before the automation is written, so the entity id is known.
-- `frontend/errands-card.js`: vanilla custom element (no Lit import). Served at
+- `frontend/errands-card.js`: vanilla custom elements (no Lit import): `ErrandsCard`
+  (`errands-card`, list + form behind a button) and two subclasses that only flip static
+  flags, `errands-list-card` (`createMode = null`) and `errands-create-card`
+  (`showList = false`, `createMode = "inline"`). Served at
   `/errands_static/errands-card.js` and added with `frontend.add_extra_js_url`. Bump
   `CARD_VERSION` together with `manifest.json`'s version.
 

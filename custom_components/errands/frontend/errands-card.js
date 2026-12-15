@@ -1,14 +1,16 @@
 /*
- * Errands card (custom:errands-card), shipped with the Errands integration.
- *
- * Lists errands (automations labelled "Errand") with re-arm, edit and cancel,
- * and has a form to create one: name, "at date and time" or any trigger,
- * optional conditions, and actions. The trigger, condition and action editors
+ * Errands cards, shipped with the Errands integration:
+ *   custom:errands-list-card    the errands (automations labelled "Errand") with
+ *                               re-arm, edit, cancel and delete
+ *   custom:errands-create-card  a form to create one: name, "at date and time" or
+ *                               any trigger, optional conditions, and actions
+ *   custom:errands-card         both in one card (the form opens from a button)
+ * The trigger, condition and action editors
  * are Home Assistant's own (ha-automation-*); they are not a public API, so
  * when they cannot be loaded the form falls back to JSON text fields.
  */
 
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "0.2.0";
 
 const STATUS_LABELS = {
   pending: "Pending",
@@ -32,11 +34,19 @@ const escapeHtml = (value) =>
 
 let editorsPromise;
 
-/** Load HA's automation editor elements, which the config panel loads lazily. */
-function loadEditors() {
-  if (customElements.get("ha-automation-action")) return Promise.resolve(true);
+/**
+ * Load HA's automation editor elements, which the config panel loads lazily,
+ * and the config panel's translations, which their labels and dialogs use.
+ */
+function loadEditors(hass) {
   if (!editorsPromise) {
     editorsPromise = (async () => {
+      try {
+        await hass?.loadFragmentTranslation?.("config");
+      } catch (_err) {
+        // Labels may then show untranslated; the editors still work.
+      }
+      if (customElements.get("ha-automation-action")) return true;
       try {
         const resolver = document.createElement("partial-panel-resolver");
         const routes = resolver._getRoutes({
@@ -65,6 +75,12 @@ function loadEditors() {
 }
 
 class ErrandsCard extends HTMLElement {
+  /** Whether this card shows the errand list. */
+  static showList = true;
+  /** How this card offers the create form: "toggle" (button), "inline" (always) or null. */
+  static createMode = "toggle";
+  static defaultTitle = "Errands";
+
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -77,16 +93,24 @@ class ErrandsCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { title: "Errands" };
+    return { title: this.defaultTitle };
+  }
+
+  get _showList() {
+    return this.constructor.showList;
+  }
+
+  get _createMode() {
+    return this.constructor.createMode;
   }
 
   setConfig(config) {
-    this._config = { title: "Errands", show_done: true, ...config };
+    this._config = { title: this.constructor.defaultTitle, show_done: true, ...config };
     if (this._built) this._renderList();
   }
 
   getCardSize() {
-    return 2 + this._errands.length;
+    return this._showList ? 2 + this._errands.length : 8;
   }
 
   getGridOptions() {
@@ -97,6 +121,7 @@ class ErrandsCard extends HTMLElement {
     this._hass = hass;
     if (!this._built) this._build();
     for (const el of this.shadowRoot.querySelectorAll("[data-editor]")) el.hass = hass;
+    if (!this._showList) return;
     const signature = this._computeSignature(hass);
     if (signature !== this._signature) {
       this._signature = signature;
@@ -110,7 +135,7 @@ class ErrandsCard extends HTMLElement {
 
   connectedCallback() {
     // Re-render every minute so "overdue" shows up without a state change.
-    this._timer = setInterval(() => this._renderList(), 60000);
+    if (this._showList) this._timer = setInterval(() => this._renderList(), 60000);
   }
 
   disconnectedCallback() {
@@ -178,10 +203,11 @@ class ErrandsCard extends HTMLElement {
         .title { font-size: var(--ha-card-header-font-size, 24px); font-weight: 400; padding: 4px 0 8px; }
         .empty { color: var(--secondary-text-color); padding: 8px 0; }
         .error { color: var(--error-color); padding: 4px 0; white-space: pre-wrap; }
-        .row { display: flex; gap: 12px; align-items: center; padding: 8px 0;
+        .notice { color: var(--success-color, #43a047); padding: 4px 0; }
+        .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 0;
                border-top: 1px solid var(--divider-color); }
         .row:first-child { border-top: none; }
-        .main { flex: 1; min-width: 0; }
+        .main { flex: 1 1 160px; min-width: 0; }
         .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .sub { color: var(--secondary-text-color); font-size: 0.9em;
                overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -206,6 +232,7 @@ class ErrandsCard extends HTMLElement {
         textarea { width: 100%; box-sizing: border-box; min-height: 80px; font-family: monospace; }
         form { display: flex; flex-direction: column; gap: 12px; padding-top: 8px;
                border-top: 1px solid var(--divider-color); margin-top: 8px; }
+        :host([inline-form]) form { border-top: none; margin-top: 0; padding-top: 0; }
         form label.field { display: flex; flex-direction: column; gap: 4px; font-weight: 500; }
         .when { display: flex; gap: 16px; flex-wrap: wrap; }
         .section-title { font-weight: 500; }
@@ -218,6 +245,7 @@ class ErrandsCard extends HTMLElement {
           <button id="new" class="primary" hidden>New errand</button>
         </div>
         <div id="error" class="error" hidden></div>
+        <div id="notice" class="notice" hidden></div>
         <div id="list"></div>
         <div id="form-host"></div>
       </ha-card>`;
@@ -229,6 +257,14 @@ class ErrandsCard extends HTMLElement {
       if (ev.target.dataset.rearmAt) this._rearmValue = ev.target.value;
     });
     this._renderList();
+    if (this._createMode === "inline") {
+      this.setAttribute("inline-form", "");
+      if (this._hass?.user?.is_admin) this._openForm();
+      else {
+        this.shadowRoot.getElementById("form-host").innerHTML =
+          `<div class="hint">Only administrators can create errands.</div>`;
+      }
+    }
   }
 
   _status(errand) {
@@ -255,16 +291,25 @@ class ErrandsCard extends HTMLElement {
     const root = this.shadowRoot;
     root.querySelector(".title").textContent = this._config?.title ?? "Errands";
     const isAdmin = Boolean(this._hass?.user?.is_admin);
-    root.getElementById("new").hidden = !isAdmin || this._formOpen;
+    root.getElementById("new").hidden =
+      this._createMode !== "toggle" || !isAdmin || this._formOpen;
 
     const errorEl = root.getElementById("error");
     errorEl.hidden = !this._error;
     errorEl.textContent = this._error || "";
+    const noticeEl = root.getElementById("notice");
+    noticeEl.hidden = !this._notice;
+    noticeEl.textContent = this._notice || "";
+
+    const list = root.getElementById("list");
+    if (!this._showList) {
+      list.hidden = true;
+      return;
+    }
 
     const errands = this._errands.filter(
       (e) => this._config?.show_done !== false || e.status !== "done",
     );
-    const list = root.getElementById("list");
     if (!errands.length) {
       list.innerHTML = `<div class="empty">No errands.</div>`;
       return;
@@ -363,7 +408,7 @@ class ErrandsCard extends HTMLElement {
     this._renderList();
     const host = this.shadowRoot.getElementById("form-host");
     host.innerHTML = `<div class="hint">Loading the automation editors…</div>`;
-    const editors = await loadEditors();
+    const editors = await loadEditors(this._hass);
     this._draft = { triggers: [], conditions: [], actions: [] };
     const inTomorrow = new Date(Date.now() + 86400000);
     inTomorrow.setMinutes(0, 0, 0);
@@ -396,7 +441,7 @@ class ErrandsCard extends HTMLElement {
           be loaded in this version, so enter them as JSON lists, for example
           [{"action": "light.turn_off", "target": {"entity_id": "light.hallway"}}].</div>`}
         <div class="form-buttons">
-          <button type="button" id="cancel-form">Cancel</button>
+          <button type="button" id="cancel-form">${this._createMode === "inline" ? "Clear" : "Cancel"}</button>
           <button type="submit" class="primary">Save</button>
         </div>
       </form>`;
@@ -441,10 +486,15 @@ class ErrandsCard extends HTMLElement {
       ev.preventDefault();
       this._submit(form);
     });
-    form.elements.name.focus();
+    if (this._createMode !== "inline") form.elements.name.focus();
   }
 
   _closeForm() {
+    if (this._createMode === "inline") {
+      // The standalone create card always shows the form: start a fresh one.
+      this._openForm();
+      return;
+    }
     this._formOpen = false;
     this.shadowRoot.getElementById("form-host").innerHTML = "";
     this._renderList();
@@ -460,6 +510,7 @@ class ErrandsCard extends HTMLElement {
 
   async _submit(form) {
     const submit = form.querySelector('button[type="submit"]');
+    this._notice = null;
     let data;
     try {
       data = {
@@ -487,8 +538,9 @@ class ErrandsCard extends HTMLElement {
     submit.disabled = true;
     try {
       await this._call("create", data, true);
+      this._notice = `Created "${data.name}".`;
       this._closeForm();
-      this._refresh();
+      if (this._showList) this._refresh();
     } catch (_err) {
       // _call shows the error.
     } finally {
@@ -497,15 +549,47 @@ class ErrandsCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("errands-card")) {
-  customElements.define("errands-card", ErrandsCard);
-  window.customCards = window.customCards || [];
+class ErrandsListCard extends ErrandsCard {
+  static createMode = null;
+}
+
+class ErrandsCreateCard extends ErrandsCard {
+  static showList = false;
+  static createMode = "inline";
+  static defaultTitle = "New errand";
+}
+
+const CARDS = [
+  [
+    "errands-list-card",
+    ErrandsListCard,
+    "Errands list",
+    "Errands (automations that run once) with re-arm, edit, cancel and delete.",
+  ],
+  [
+    "errands-create-card",
+    ErrandsCreateCard,
+    "New errand",
+    "A form to create an errand: name, when, optional conditions, actions.",
+  ],
+  [
+    "errands-card",
+    ErrandsCard,
+    "Errands",
+    "The errands list with a button that opens the create form.",
+  ],
+];
+
+window.customCards = window.customCards || [];
+for (const [type, cls, name, description] of CARDS) {
+  if (customElements.get(type)) continue;
+  customElements.define(type, cls);
   window.customCards.push({
-    type: "errands-card",
-    name: "Errands",
-    description: "List, re-arm and create errands (automations that run once).",
+    type,
+    name,
+    description,
     documentationURL: "https://github.com/sefranz/ha-errands",
   });
-  // eslint-disable-next-line no-console
-  console.info(`%c ERRANDS-CARD %c ${CARD_VERSION} `, "background:#03a9f4;color:#fff", "");
 }
+// eslint-disable-next-line no-console
+console.info(`%c ERRANDS-CARDS %c ${CARD_VERSION} `, "background:#03a9f4;color:#fff", "");

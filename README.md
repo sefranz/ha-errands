@@ -14,8 +14,8 @@ automation editor, traces and logbook all work on them unchanged. The integratio
 - **Due times.** A time errand gets a timestamp sensor, `sensor.errand_<name>_due`, and
   its time trigger points at that sensor. Moving the errand only changes the sensor.
 - **Actions** `errands.create`, `errands.rearm`, `errands.cancel` and `errands.list`.
-- **A dashboard card**, `custom:errands-card`, to list, re-arm, edit, cancel and create
-  errands. It ships with the integration; there is no separate resource to add.
+- **Dashboard cards** to list, re-arm, edit, cancel and create errands. They ship with
+  the integration; there is no separate resource to add.
 
 ## Install
 
@@ -25,16 +25,31 @@ Requires Home Assistant 2026.10 or newer.
    repository of type *Integration*, then install **Errands**.
 2. Restart Home Assistant.
 3. **Settings → Devices & services → Add integration → Errands.**
-4. Add the card to a dashboard:
-
-   ```yaml
-   type: custom:errands-card
-   title: Errands        # optional
-   show_done: true       # optional, hide done errands with false
-   ```
+4. Add the cards to a dashboard (see [Cards](#cards)).
 
 Your `configuration.yaml` must include `automations.yaml` (`automation: !include
 automations.yaml`), as a default install does.
+
+## Cards
+
+| Card | What it shows |
+| ---- | ------------- |
+| `custom:errands-list-card` | The errands with their status and due time, and Re-arm, Edit, Cancel and Delete. |
+| `custom:errands-create-card` | The form to create an errand: name, when (date and time, or any trigger), optional conditions, and actions. |
+| `custom:errands-card` | Both in one card; the form opens from a "New errand" button. |
+
+```yaml
+type: custom:errands-list-card
+title: Errands        # optional
+show_done: true       # optional, hide done errands with false
+```
+
+```yaml
+type: custom:errands-create-card
+title: New errand     # optional
+```
+
+Creating, editing and deleting are for admin users; the list and Re-arm work for everyone.
 
 ## Status
 
