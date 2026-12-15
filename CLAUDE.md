@@ -25,6 +25,12 @@ node --check custom_components/errands/frontend/errands-card.js
   `/errands_static/errands-card.js` and added with `frontend.add_extra_js_url`. Bump
   `CARD_VERSION` together with `manifest.json`'s version.
 
+## Releasing
+
+Bump `version` in `manifest.json` and `CARD_VERSION` in the card to the same value,
+commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`. The Release workflow checks
+the versions match and publishes a GitHub release; the Marketplace offers it as an update.
+
 ## HA internals in use (check on HA upgrades)
 
 - `homeassistant.components.automation.config.async_validate_config_item`

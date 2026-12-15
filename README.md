@@ -139,6 +139,11 @@ python3.14 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 `scripts/develop` starts a throwaway Home Assistant with the integration at
 http://localhost:8123 (`HA_VERSION=2026.12.2 scripts/develop` to pin a version).
 
+## Releases
+
+Versions follow `MAJOR.MINOR.PATCH`. Each `vX.Y.Z` tag publishes a GitHub release, which
+the Marketplace offers as an update.
+
 ## License
 
 MIT

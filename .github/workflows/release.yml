@@ -1,0 +1,27 @@
+name: Release
+
+# Push a tag like v0.2.0 to publish a GitHub release; the Marketplace offers
+# releases as updates. The tag must match manifest.json's version.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag matches manifest.json and the card
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest=$(jq -r .version custom_components/errands/manifest.json)
+          card=$(sed -n 's/^const CARD_VERSION = "\(.*\)";/\1/p' custom_components/errands/frontend/errands-card.js)
+          echo "tag=$tag manifest=$manifest card=$card"
+          test "$tag" = "$manifest" && test "$tag" = "$card"
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
