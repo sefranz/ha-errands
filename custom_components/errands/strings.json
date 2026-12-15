@@ -1,0 +1,69 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Errands are automations with the label Errand that switch themselves off after one run. Set up the integration to create the label, the actions and the errands card."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Errands is already set up."
+    }
+  },
+  "exceptions": {
+    "at_or_triggers": { "message": "Give either a due time (at) or triggers, not both." },
+    "due_in_past": { "message": "The due time must be in the future." },
+    "invalid_errand": { "message": "Invalid errand: {error}" },
+    "not_a_time_errand": { "message": "{entity_id} has no due time to move." },
+    "not_an_automation": { "message": "{entity_id} is not an automation." },
+    "not_an_errand": { "message": "{entity_id} is not an errand (it has no Errand label)." },
+    "not_in_automations_yaml": { "message": "This errand is not in automations.yaml, so it cannot be deleted here. Delete it in the automation editor." },
+    "not_loaded": { "message": "The Errands integration is not set up." }
+  },
+  "selector": {
+    "status": {
+      "options": {
+        "pending": "Pending",
+        "overdue": "Overdue",
+        "done": "Done",
+        "paused": "Paused"
+      }
+    }
+  },
+  "services": {
+    "create": {
+      "name": "Create errand",
+      "description": "Creates an automation that runs once and then switches itself off.",
+      "fields": {
+        "name": { "name": "Name", "description": "Name of the errand." },
+        "at": { "name": "At", "description": "Date and time the errand is due. Use this or triggers." },
+        "triggers": { "name": "Triggers", "description": "Any automation triggers. Use this or at." },
+        "conditions": { "name": "Conditions", "description": "Optional conditions that must pass." },
+        "actions": { "name": "Actions", "description": "What the errand does." },
+        "description": { "name": "Description", "description": "Optional description of the automation." }
+      }
+    },
+    "rearm": {
+      "name": "Re-arm errand",
+      "description": "Switches an errand on again, optionally with a new due time.",
+      "fields": {
+        "entity_id": { "name": "Errand", "description": "The errand's automation." },
+        "at": { "name": "At", "description": "New due time (time errands only)." }
+      }
+    },
+    "cancel": {
+      "name": "Cancel errand",
+      "description": "Switches an errand off, or deletes it.",
+      "fields": {
+        "entity_id": { "name": "Errand", "description": "The errand's automation." },
+        "delete": { "name": "Delete", "description": "Delete the automation and its due-time sensor." }
+      }
+    },
+    "list": {
+      "name": "List errands",
+      "description": "Returns all errands with their status and due time.",
+      "fields": {
+        "status": { "name": "Status", "description": "Only return errands with this status." }
+      }
+    }
+  }
+}

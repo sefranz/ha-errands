@@ -1,0 +1,14 @@
+{
+  "domain": "errands",
+  "name": "Errands",
+  "codeowners": ["@sefranz"],
+  "config_flow": true,
+  "dependencies": ["automation", "frontend", "http"],
+  "documentation": "https://github.com/sefranz/ha-errands",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/sefranz/ha-errands/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

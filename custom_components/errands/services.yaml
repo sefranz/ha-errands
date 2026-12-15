@@ -1,0 +1,61 @@
+create:
+  fields:
+    name:
+      required: true
+      example: "Switch off the hallway light"
+      selector:
+        text:
+    at:
+      example: "2026-12-16 13:15:00"
+      selector:
+        datetime:
+    triggers:
+      selector:
+        trigger:
+    conditions:
+      selector:
+        condition:
+    actions:
+      required: true
+      selector:
+        action:
+    description:
+      selector:
+        text:
+
+rearm:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: automation
+    at:
+      selector:
+        datetime:
+
+cancel:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: automation
+    delete:
+      default: false
+      selector:
+        boolean:
+
+list:
+  fields:
+    status:
+      selector:
+        select:
+          translation_key: status
+          options:
+            - pending
+            - overdue
+            - done
+            - paused

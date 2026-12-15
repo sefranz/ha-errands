@@ -1,0 +1,8 @@
+{
+  "services": {
+    "create": { "service": "mdi:clipboard-plus-outline" },
+    "rearm": { "service": "mdi:restart" },
+    "cancel": { "service": "mdi:clipboard-remove-outline" },
+    "list": { "service": "mdi:clipboard-list-outline" }
+  }
+}

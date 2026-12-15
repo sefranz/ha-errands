@@ -1,0 +1,27 @@
+#!/bin/bash
+# Run a throwaway Home Assistant with Errands for development, at http://localhost:8123.
+# Uses .venv-dev and ./config (both git-ignored). Pass a version to pin HA, e.g.
+#   HA_VERSION=2026.12.2 scripts/develop
+set -e
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+VENV="$ROOT_DIR/.venv-dev"
+if [ ! -d "$VENV" ]; then
+  python3.14 -m venv "$VENV"
+  "$VENV/bin/pip" install --upgrade pip
+  "$VENV/bin/pip" install "homeassistant${HA_VERSION:+==$HA_VERSION}"
+fi
+CONFIG_DIR="$ROOT_DIR/config"
+mkdir -p "$CONFIG_DIR"
+ln -sfn "$ROOT_DIR/custom_components" "$CONFIG_DIR/custom_components"
+if [ ! -f "$CONFIG_DIR/configuration.yaml" ]; then
+  cat > "$CONFIG_DIR/configuration.yaml" <<YAML
+default_config:
+automation: !include automations.yaml
+logger:
+  default: info
+  logs:
+    custom_components.errands: debug
+YAML
+  echo "[]" > "$CONFIG_DIR/automations.yaml"
+fi
+exec "$VENV/bin/hass" -c "$CONFIG_DIR"
